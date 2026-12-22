@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>شلّتنا</title>
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#142b2e;--mine:#0f6e6a;--on:#fff;--sun:#f2b83b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d20;--card:#1b2f33;--ink:#e8f1f0;--mine:#1f8a83;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--card);border-bottom:3px solid var(--sun);display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:22px}
+input,button{font:inherit;border-radius:12px;border:1px solid #8aa;padding:10px 14px;background:var(--card);color:var(--ink)}
+button{background:var(--mine);color:var(--on);border:0;cursor:pointer}
+#login{max-width:340px;margin:20vh auto;padding:16px;display:grid;gap:10px}
+#app{height:100%;display:flex;flex-direction:column}
+#list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:80%;background:var(--card);padding:8px 12px;border-radius:16px;align-self:flex-end;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{align-self:flex-start;background:var(--mine);color:var(--on)}
+.m b{display:block;font-size:13px}.m img{max-width:100%;border-radius:10px;display:block}
+form.bar{display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+#text{flex:1;min-width:0}label{padding:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<form id="login">
+  <h1>شلّتنا</h1>
+  <input id="email" type="email" placeholder="البريد الإلكتروني" required>
+  <input id="pass" type="password" placeholder="كلمة السر" required>
+  <button>دخول</button>
+  <button type="button" id="signup">حساب جديد</button>
+  <div id="err" role="alert"></div>
+</form>
+<div id="app" hidden>
+  <header><h1>شلّتنا</h1><button id="out">خروج</button></header>
+  <div id="list"></div>
+  <form class="bar" id="send">
+    <label>📷<input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
+    <input id="text" placeholder="اكتب رسالة" maxlength="2000" autocomplete="off">
+    <button>إرسال</button>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ضع هنا قيم مشروعك (المفتاح العام anon فقط، وليس service_role أبداً)
+const URL_ = "https://YOUR-PROJECT.supabase.co";
+const KEY = "YOUR-ANON-KEY";
+
+const db = supabase.createClient(URL_, KEY);
+const $ = id => document.getElementById(id);
+let me, names = {}, seen = new Set(), channel;
+
+async function show(m){
+  if(seen.has(m.id)) return; seen.add(m.id);
+  const d = document.createElement("div");
+  d.className = "m" + (m.user_id === me ? " me" : "");
+  const n = document.createElement("b"); n.textContent = names[m.user_id] || "صديق";
+  d.append(n);
+  if(m.body) d.append(m.body);
+  $("list").append(d);
+  if(m.image_path){
+    const {data} = await db.storage.from("photos").createSignedUrl(m.image_path, 3600);
+    if(data){ const i = new Image(); i.onload = bottom; i.src = data.signedUrl; d.append(i); }
+  }
+  bottom();
+}
+const bottom = () => $("list").scrollTop = $("list").scrollHeight;
+
+async function load(){
+  const {data, error} = await db.from("messages").select("*").order("id",{ascending:false}).limit(100);
+  if(error) return alert("تعذّر تحميل الرسائل");
+  for(const m of data.reverse()) await show(m);
+}
+
+async function start(user){
+  me = user.id;
+  const {data} = await db.from("members").select("*");
+  if(!(data||[]).some(x => x.user_id === me)){
+    await db.auth.signOut();
+    $("err").textContent = "حسابك بانتظار موافقة صاحب التطبيق. بعد الموافقة اضغط دخول.";
+    return;
+  }
+  (data||[]).forEach(x => names[x.user_id] = x.name);
+  $("login").hidden = true; $("app").hidden = false;
+  channel = db.channel("chat")
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"}, p => show(p.new))
+    .subscribe(s => { if(s === "SUBSCRIBED") load(); });
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const {data, error} = await db.auth.signInWithPassword({email:$("email").value, password:$("pass").value});
+  if(error) $("err").textContent = "تعذّر الدخول. تأكد من البريد وكلمة السر.";
+  else start(data.user);
+};
+
+$("signup").onclick = async () => {
+  if(!$("login").reportValidity()) return;
+  const {data, error} = await db.auth.signUp({email:$("email").value, password:$("pass").value});
+  if(error) $("err").textContent = "تعذّر إنشاء الحساب. كلمة السر 6 أحرف على الأقل، أو الإيميل مسجل من قبل.";
+  else if(data.session) start(data.user);
+  else $("err").textContent = "تم التسجيل لكنه يحتاج تأكيد الإيميل. أخبر صاحب التطبيق.";
+};
+
+$("send").onsubmit = async e => {
+  e.preventDefault();
+  const body = $("text").value.trim(); if(!body) return;
+  const {error} = await db.from("messages").insert({body});
+  if(error) alert("لم تُرسل الرسالة"); else $("text").value = "";
+};
+
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if(!f) return;
+  const path = me + "/" + crypto.randomUUID();
+  let {error} = await db.storage.from("photos").upload(path, f, {contentType:f.type});
+  if(!error) ({error} = await db.from("messages").insert({image_path:path}));
+  if(error) alert("لم تُرسل الصورة (الحد الأقصى 5 ميغابايت)");
+  $("file").value = "";
+};
+
+$("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
+db.auth.getSession().then(({data}) => data.session && start(data.session.user));
+</script>
+</body>
+</html>
