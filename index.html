@@ -43,7 +43,7 @@ label.row{display:flex;gap:12px;font-size:17px}
 </form>
 <div id="app" hidden>
   <header><button id="back" hidden>←</button><h1 id="title">YENA</h1><button id="out">Log out</button></header>
-  <div id="home" class="view"><button id="new">+ New chat</button><div id="chats" class="view" style="padding:0"></div></div>
+  <div id="home" class="view"><button id="new">+ New chat</button><button id="rename" class="row">✏️ Change my name</button><div id="chats" class="view" style="padding:0"></div></div>
   <div id="picker" class="view" hidden>
     <input id="gname" placeholder="Group name (only for groups)" maxlength="40">
     <div id="friends" class="view" style="padding:0"></div>
@@ -63,12 +63,19 @@ const KEY = "sb_publishable_QSBd-MjCMyCc-K9QBfQkbg_9DX9vu0f";
 
 const db = supabase.createClient(URL_, KEY);
 const $ = id => document.getElementById(id);
-let me, names = {}, seen = new Set(), channel, chat = null;
+let me, names = {}, seen = new Set(), channel, chat = null, owner;
 
 async function show(m){
   if(m.chat_id !== chat || seen.has(m.id)) return; seen.add(m.id);
   const d = document.createElement("div");
   d.className = "m" + (m.user_id === me ? " me" : "");
+  d.dataset.id = m.id;
+  if(m.user_id === me) d.onclick = async () => {
+    if(!confirm("Delete this message?")) return;
+    if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return alert("Could not delete the photo");
+    const {data, error} = await db.from("messages").delete().eq("id", m.id).select();
+    if(error || !data.length) alert("Could not delete the message"); else d.remove();
+  };
   const n = document.createElement("b"); n.textContent = names[m.user_id] || "Friend";
   d.append(n);
   if(m.body) d.append(m.body);
@@ -111,13 +118,20 @@ function open_(id, title){
 
 async function loadNames(){
   const {data} = await db.from("members").select("*");
-  (data||[]).forEach(x => names[x.user_id] = x.name);
+  (data||[]).forEach(x => { names[x.user_id] = x.name; if(x.is_owner) owner = x.user_id; });
   return data || [];
 }
+$("rename").onclick = async () => {
+  const name = prompt("Your new name", names[me])?.trim();
+  if(!name) return;
+  const {error} = await db.rpc("set_name", {new_name: name});
+  if(error) return alert("Could not change the name (max 30 characters)");
+  names[me] = name; alert("Name changed");
+};
 $("back").onclick = home;
 $("new").onclick = async () => {
-  await loadNames(); view("picker", "New chat"); $("gname").value = "";
-  $("friends").replaceChildren(...Object.keys(names).filter(id => id !== me).map(id => {
+  await loadNames(); view("picker", "New chat"); $("gname").value = ""; $("gname").hidden = me !== owner;
+  $("friends").replaceChildren(...Object.keys(names).filter(id => id !== me && (me === owner || id === owner)).map(id => {
     const box = document.createElement("input"); box.type = "checkbox"; box.value = id;
     const l = row("label", box); l.append(names[id]); return l;
   }));
@@ -146,6 +160,7 @@ async function start(user){
       if(!names[p.new.user_id]) await loadNames();
       if(chat === null && $("picker").hidden) home(); else show(p.new);
     })
+    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"}, p => $("list").querySelector(`[data-id="${p.old.id}"]`)?.remove())
     .subscribe(s => { if(s === "SUBSCRIBED" && chat !== null) load(); });
   home();
 }
