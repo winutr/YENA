@@ -60,6 +60,14 @@ form.bar label{width:46px;text-align:center}
 .m.me{background:#2e2e33}
 dialog{background:var(--glass);border-radius:28px;border-color:#ffffff33}
 #login input,#login button{border-radius:30px}
+*{-webkit-tap-highlight-color:transparent}
+button,.row{-webkit-user-select:none;user-select:none;transition:transform .15s ease,opacity .15s}
+button:active,.row:active,form.bar label:active{transform:scale(.96);opacity:.8}
+button:focus-visible{outline:none}
+.view,#list{scroll-behavior:smooth;overscroll-behavior:contain}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.m,.view:not([hidden]),dialog[open]{animation:in .2s ease-out}
+.view .view{animation:none}
 </style>
 </head>
 <body>
@@ -288,8 +296,9 @@ $("signup").onclick = async () => {
 $("send").onsubmit = async e => {
   e.preventDefault();
   const body = $("text").value.trim(); if(!body) return;
-  const {error} = await db.from("messages").insert({body, chat_id: chat});
-  if(error) ask("Message not sent"); else $("text").value = "";
+  $("text").value = ""; $("text").focus();
+  const {data, error} = await db.from("messages").insert({body, chat_id: chat}).select().single();
+  if(error){ $("text").value = body; ask("Message not sent"); } else show(data);
 };
 
 $("file").onchange = async () => {
