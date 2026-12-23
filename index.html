@@ -32,6 +32,11 @@ label.row{display:flex;gap:12px;background:var(--card);border-radius:3px}
 .m b{display:block;font-size:11px;font-weight:500;letter-spacing:1px;color:#8d8b87}.m img{max-width:100%;display:block}
 form.bar{display:flex;align-items:center;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 #text{flex:1;min-width:0}form.bar label{font-size:22px;cursor:pointer;filter:grayscale(1)}
+dialog{width:min(320px,86vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:22px}
+dialog::backdrop{background:#000c}
+dialog p{margin:0 0 16px;overflow-wrap:anywhere}
+dialog input{width:100%;margin-bottom:16px}
+dialog div{display:flex;flex-direction:row-reverse;gap:8px}
 </style>
 </head>
 <body>
@@ -58,6 +63,10 @@ form.bar{display:flex;align-items:center;gap:8px;padding:10px 10px calc(10px + e
     <button>Send</button>
   </form>
 </div>
+<dialog id="dlg"><form method="dialog">
+  <p id="dmsg"></p><input id="dinp" maxlength="30" autocomplete="off">
+  <div><button value="ok">OK</button><button value="no" id="dno">Cancel</button></div>
+</form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const URL_ = "https://rszawhiemtfjlwtzuqco.supabase.co";
@@ -67,16 +76,24 @@ const db = supabase.createClient(URL_, KEY);
 const $ = id => document.getElementById(id);
 let me, names = {}, seen = new Set(), channel, chat = null, owner;
 
+// نافذة التطبيق بدل نوافذ المتصفح
+function ask(msg, cancel, value){
+  const d = $("dlg"), input = value !== undefined;
+  $("dmsg").textContent = msg; $("dno").hidden = !cancel;
+  $("dinp").hidden = !input; $("dinp").value = input ? value : "";
+  d.returnValue = ""; d.showModal();
+  return new Promise(done => d.onclose = () => done(d.returnValue === "ok" && (input ? $("dinp").value : true)));
+}
 async function show(m){
   if(m.chat_id !== chat || seen.has(m.id)) return; seen.add(m.id);
   const d = document.createElement("div");
   d.className = "m" + (m.user_id === me ? " me" : "");
   d.dataset.id = m.id;
   if(m.user_id === me) d.onclick = async () => {
-    if(!confirm("Delete this message?")) return;
-    if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return alert("Could not delete the photo");
+    if(!await ask("Delete this message?", true)) return;
+    if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return ask("Could not delete the photo");
     const {data, error} = await db.from("messages").delete().eq("id", m.id).select();
-    if(error || !data.length) alert("Could not delete the message"); else d.remove();
+    if(error || !data.length) ask("Could not delete the message"); else d.remove();
   };
   const n = document.createElement("b"); n.textContent = names[m.user_id] || "Friend";
   d.append(n);
@@ -93,7 +110,7 @@ const bottom = () => $("list").scrollTop = $("list").scrollHeight;
 async function load(){
   const id = chat;
   const {data, error} = await db.from("messages").select("*").eq("chat_id",id).order("id",{ascending:false}).limit(100);
-  if(error) return alert("Could not load messages");
+  if(error) return ask("Could not load messages");
   for(const m of data.reverse()){ if(chat !== id) return; await show(m); }
 }
 
@@ -107,7 +124,7 @@ function row(tag, text){ const e = document.createElement(tag); e.className = "r
 async function home(){
   chat = null; view("home");
   const [c, cm] = await Promise.all([db.from("chats").select("*").order("id",{ascending:false}), db.from("chat_members").select("*")]);
-  if(c.error || cm.error) return alert("Could not load chats");
+  if(c.error || cm.error) return ask("Could not load chats");
   $("chats").replaceChildren(...c.data.map(x => {
     const other = cm.data.find(y => y.chat_id === x.id && y.user_id !== me);
     const title = x.name ? "👥 " + x.name : names[other?.user_id] || "Friend";
@@ -119,9 +136,9 @@ async function home(){
   $("chats").prepend(...(waiting||[]).map(u => {
     const b = row("button", "✅ Accept " + u.email);
     b.onclick = async () => {
-      if(!confirm("Accept " + u.email + "?")) return;
+      if(!await ask("Accept " + u.email + "?", true)) return;
       const {error} = await db.rpc("approve_user", {uid: u.id});
-      if(error) return alert("Could not accept");
+      if(error) return ask("Could not accept");
       await loadNames(); home();
     };
     return b;
@@ -137,11 +154,11 @@ async function loadNames(){
   return data || [];
 }
 $("rename").onclick = async () => {
-  const name = prompt("Your new name", names[me])?.trim();
+  const name = (await ask("Your new name", true, names[me]) || "").trim();
   if(!name) return;
   const {error} = await db.rpc("set_name", {new_name: name});
-  if(error) return alert("Could not change the name (max 30 characters)");
-  names[me] = name; alert("Name changed");
+  if(error) return ask("Could not change the name (max 30 characters)");
+  names[me] = name; ask("Name changed");
 };
 $("back").onclick = home;
 $("new").onclick = async () => {
@@ -154,10 +171,10 @@ $("new").onclick = async () => {
 $("create").onclick = async () => {
   const others = [...$("friends").querySelectorAll("input:checked")].map(x => x.value);
   const group = $("gname").value.trim();
-  if(!others.length) return alert("Pick at least one friend");
-  if(others.length > 1 && !group) return alert("Write a group name");
+  if(!others.length) return ask("Pick at least one friend");
+  if(others.length > 1 && !group) return ask("Write a group name");
   const {data, error} = await db.rpc("create_chat", {others, group_name: group || null});
-  if(error) return alert("Could not create the chat");
+  if(error) return ask("Could not create the chat");
   open_(data, group ? "👥 " + group : names[others[0]]);
 };
 
@@ -199,7 +216,7 @@ $("send").onsubmit = async e => {
   e.preventDefault();
   const body = $("text").value.trim(); if(!body) return;
   const {error} = await db.from("messages").insert({body, chat_id: chat});
-  if(error) alert("Message not sent"); else $("text").value = "";
+  if(error) ask("Message not sent"); else $("text").value = "";
 };
 
 $("file").onchange = async () => {
@@ -207,7 +224,7 @@ $("file").onchange = async () => {
   const id = chat, path = id + "/" + me + "/" + crypto.randomUUID();
   let {error} = await db.storage.from("photos").upload(path, f, {contentType:f.type});
   if(!error) ({error} = await db.from("messages").insert({image_path:path, chat_id: id}));
-  if(error) alert("Photo not sent (max 5 MB)");
+  if(error) ask("Photo not sent (max 5 MB)");
   $("file").value = "";
 };
 
