@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>YENA</title><link rel="manifest" href="manifest.json">
+<title>YENA</title>
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{--bg:#f3f1fa;--card:#fff;--ink:#1d1736;--mine:#5b3fd6;--on:#fff;--line:#ded9f0;--mint:#2fd6a8;color-scheme:light}
@@ -111,6 +112,19 @@ async function home(){
     const other = cm.data.find(y => y.chat_id === x.id && y.user_id !== me);
     const title = x.name ? "👥 " + x.name : names[other?.user_id] || "Friend";
     const b = row("button", title); b.onclick = () => open_(x.id, title); return b;
+  }));
+  if(me !== owner) return;
+  const {data: waiting} = await db.rpc("pending_users");
+  if(chat !== null) return;
+  $("chats").prepend(...(waiting||[]).map(u => {
+    const b = row("button", "✅ Accept " + u.email);
+    b.onclick = async () => {
+      if(!confirm("Accept " + u.email + "?")) return;
+      const {error} = await db.rpc("approve_user", {uid: u.id});
+      if(error) return alert("Could not accept");
+      await loadNames(); home();
+    };
+    return b;
   }));
 }
 function open_(id, title){
