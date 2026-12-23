@@ -37,18 +37,29 @@ dialog::backdrop{background:#000c}
 dialog p{margin:0 0 16px;overflow-wrap:anywhere}
 dialog input{width:100%;margin-bottom:16px}
 dialog div{display:flex;flex-direction:row-reverse;gap:8px}
-/* liquid glass */
-body{background:radial-gradient(60% 40% at 15% 12%,#5a5964,transparent 70%),radial-gradient(70% 45% at 90% 55%,#3b3a47,transparent 70%),radial-gradient(60% 35% at 25% 95%,#4a4650,transparent 70%),#0b0b0c}
-input,button,.row,label.row,.m,dialog,header,form.bar{background:linear-gradient(135deg,#ffffff24,#ffffff0a);border:1px solid #ffffff1f;border-top-color:#ffffff55;box-shadow:inset 0 1px 0 #ffffff22,0 6px 18px #0006;-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
-input,button,.row,label.row,dialog{border-radius:18px}
-.m{border-radius:18px;-webkit-backdrop-filter:none;backdrop-filter:none}
-.m.me{background:linear-gradient(135deg,#ffffff40,#ffffff1c)}
-header{border-radius:0 0 22px 22px}
-form.bar{border-radius:22px 22px 0 0}
-dialog{background:#1c1c21cc}
-#new,#create,#login button:not([type]){background:linear-gradient(135deg,#ffffffee,#ffffffb8);color:#0b0b0c}
-.ava{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none;background:#ffffff1a}
-.center{text-align:center}
+/* glass capsules */
+:root{--glass:#1c1c1ecc}
+body{background:#000}
+input,button,.row,label.row,dialog{border-radius:14px;background:#161618;border:1px solid #ffffff14}
+#app{position:relative}
+.view,#list{padding:calc(96px + env(safe-area-inset-top)) 16px 110px}
+.view .view{overflow:visible}
+header,form.bar,#new,#mine,#back,#out{background:var(--glass);border:1px solid #ffffff26;border-top-color:#ffffff4d;box-shadow:0 8px 24px #000c,inset 0 1px 1px #ffffff14;-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+header{position:absolute;z-index:2;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));padding:9px 12px;border-radius:40px}
+#back,#out{border-radius:30px;box-shadow:none;padding:6px 16px}
+form.bar{position:absolute;z-index:2;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px;border-radius:40px}
+#text{border-radius:30px;background:#ffffff0d;border:0}
+form.bar button{border-radius:30px;background:#ffffff1f;border:0}
+form.bar label{width:46px;text-align:center}
+#new,#mine{position:fixed;z-index:2;bottom:calc(16px + env(safe-area-inset-bottom));height:62px;border-radius:40px;color:#fff;font-weight:500}
+#new{left:16px;right:90px}
+#mine{right:16px;width:62px;padding:0;display:grid;place-items:center}
+#create,#login button:not([type]){background:#eceae6;color:#000;border-radius:30px}
+.row{border-radius:18px;border-left:1px solid #ffffff14}
+.m{background:#1c1c1e;border:1px solid #ffffff14;border-radius:20px}
+.m.me{background:#2e2e33}
+dialog{background:var(--glass);border-radius:28px;border-color:#ffffff33}
+#login input,#login button{border-radius:30px}
 </style>
 </head>
 <body>
@@ -62,7 +73,7 @@ dialog{background:#1c1c21cc}
 </form>
 <div id="app" hidden>
   <header><button id="back" hidden>←</button><h1 id="title">YENA</h1><button id="out">Log out</button></header>
-  <div id="home" class="view"><button id="new">+ New chat</button><button id="mine" class="row">👤 My profile</button><div id="chats" class="view" style="padding:0"></div></div>
+  <div id="home" class="view"><button id="new">+ New chat</button><button id="mine" aria-label="My profile"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-4.5 4-7 9-7s9 2.5 9 7z"/></svg></button><div id="chats" class="view" style="padding:0"></div></div>
   <div id="picker" class="view" hidden>
     <input id="gname" placeholder="Group name (only for groups)" maxlength="40">
     <div id="friends" class="view" style="padding:0"></div>
