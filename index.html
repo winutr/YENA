@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>YENA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -68,6 +69,30 @@ button:focus-visible{outline:none}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 .m,.view:not([hidden]),dialog[open]{animation:in .2s ease-out}
 .view .view{animation:none}
+/* ad look */
+body{font-family:Inter,"IBM Plex Sans Arabic",system-ui,sans-serif;background:radial-gradient(65% 36% at 8% 14%,#4a50c8b3,transparent 70%),radial-gradient(70% 40% at 102% 52%,#1f93ad99,transparent 70%),radial-gradient(75% 38% at 14% 86%,#8a3fa899,transparent 70%),#06070b fixed}
+header,form.bar,.row,label.row,input,button,.m,dialog{background:linear-gradient(180deg,#ffffff17,#ffffff08);border:1px solid #ffffff2e;border-top-color:#ffffff59}
+#new,#mine,#back,#out{background:#ffffff12}
+dialog{background:#141722e6}
+#create,#login button:not([type]){background:#eef0f4;color:#0b0b0c}
+#title{display:flex;align-items:center;gap:10px;letter-spacing:4px;min-width:0}
+#title.chat{letter-spacing:0;font-size:16px;font-weight:600}
+#title .av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:#5b6fc299;object-fit:cover}
+#title small{display:block;font-size:12px;font-weight:300;opacity:.55;line-height:1.3}
+#list{gap:12px}
+.m{font-size:15px;font-weight:400;padding:10px 17px;border-radius:24px;color:#eef0f6;box-shadow:0 8px 20px #0005}
+.m.me{background:linear-gradient(180deg,#6f8ff05c,#4a63c040);border-color:#9db4ff4d;border-top-color:#c3d1ff80}
+.dm .m b{display:none}
+.m img{border-radius:16px}
+#text{background:transparent}
+form.bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;background:#f4f4ef;color:#0b0b0c;font-size:22px;font-weight:600;border:0}
+.row{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#5b6fc299;object-fit:cover;font-weight:600}
+.rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.rx:empty{display:none}
+.rx span{font-size:13px;line-height:1.5;padding:1px 8px;border-radius:20px;background:#0007;border:1px solid #ffffff2e}
+#react .emo{display:flex;flex-direction:row;justify-content:space-between;gap:2px;margin-bottom:14px}
+#react .emo button{border:0;background:transparent;font-size:26px;padding:4px}
+#react form>button{width:100%;margin-top:8px;border-radius:30px}
 </style>
 </head>
 <body>
@@ -93,12 +118,16 @@ button:focus-visible{outline:none}
   <form class="bar" id="send" hidden>
     <label>📷<input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
     <input id="text" placeholder="Message" maxlength="2000" autocomplete="off">
-    <button>Send</button>
+    <button aria-label="Send">↑</button>
   </form>
 </div>
 <dialog id="dlg"><form method="dialog">
   <p id="dmsg"></p><input id="dinp" maxlength="30" autocomplete="off">
   <div><button value="ok">OK</button><button value="no" id="dno">Cancel</button></div>
+</form></dialog>
+<dialog id="react"><form method="dialog">
+  <div class="emo"><button value="❤️">❤️</button><button value="😂">😂</button><button value="😮">😮</button><button value="😢">😢</button><button value="🔥">🔥</button><button value="👍">👍</button></div>
+  <button value="delete" id="rdel">Delete message</button><button value="">Cancel</button>
 </form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -117,20 +146,52 @@ function ask(msg, cancel, value){
   d.returnValue = ""; d.showModal();
   return new Promise(done => d.onclose = () => done(d.returnValue === "ok" && (input ? $("dinp").value : true)));
 }
+function avatar(name, src){
+  const e = document.createElement(src ? "img" : "span"); e.className = "av";
+  if(src){ e.src = src; e.alt = ""; } else e.textContent = (name || "?").charAt(0).toUpperCase();
+  return e;
+}
+function menu(m, d){
+  const x = $("react"); x.returnValue = ""; $("rdel").hidden = m.user_id !== me; x.showModal();
+  x.onclose = async () => {
+    const v = x.returnValue; if(!v) return;
+    if(v === "delete"){
+      if(!await ask("Delete this message?", true)) return;
+      if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return ask("Could not delete the photo");
+      const {data, error} = await db.from("messages").delete().eq("id", m.id).select();
+      if(error || !data.length) ask("Could not delete the message"); else d.remove();
+      return;
+    }
+    // نفس الإيموجي مرة ثانية يشيله
+    const mine = await db.from("reactions").select("emoji").eq("message_id", m.id).eq("user_id", me);
+    const {error} = mine.data?.[0]?.emoji === v
+      ? await db.from("reactions").delete().eq("message_id", m.id).eq("user_id", me)
+      : await db.from("reactions").upsert({message_id: m.id, user_id: me, emoji: v});
+    if(error) ask("Could not react"); else paint([m.id]);
+  };
+}
+async function paint(ids){
+  if(!ids.length) return;
+  const {data, error} = await db.from("reactions").select("*").in("message_id", ids);
+  if(error) return;
+  for(const id of ids){
+    const d = $("list").querySelector(`[data-id="${id}"]`); if(!d) continue;
+    const count = {};
+    data.filter(x => x.message_id === id).forEach(x => count[x.emoji] = (count[x.emoji] || 0) + 1);
+    let box = d.querySelector(".rx");
+    if(!box){ box = document.createElement("div"); box.className = "rx"; d.append(box); }
+    box.replaceChildren(...Object.entries(count).map(([e, c]) => { const t = document.createElement("span"); t.textContent = c > 1 ? e + " " + c : e; return t; }));
+  }
+}
 async function show(m){
   if(m.chat_id !== chat || seen.has(m.id)) return; seen.add(m.id);
   const d = document.createElement("div");
   d.className = "m" + (m.user_id === me ? " me" : "");
   d.dataset.id = m.id;
-  if(m.user_id === me) d.onclick = async () => {
-    if(!await ask("Delete this message?", true)) return;
-    if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return ask("Could not delete the photo");
-    const {data, error} = await db.from("messages").delete().eq("id", m.id).select();
-    if(error || !data.length) ask("Could not delete the message"); else d.remove();
-  };
+  d.onclick = () => menu(m, d);
   const n = document.createElement("b"); n.textContent = names[m.user_id] || "Friend";
   d.append(n);
-  if(m.body) d.append(m.body);
+  if(m.body){ const t = document.createElement("span"); t.dir = "auto"; t.textContent = m.body; d.append(t); }
   $("list").append(d);
   if(m.image_path){
     const {data} = await db.storage.from("photos").createSignedUrl(m.image_path, 3600);
@@ -145,12 +206,13 @@ async function load(){
   const {data, error} = await db.from("messages").select("*").eq("chat_id",id).order("id",{ascending:false}).limit(100);
   if(error) return ask("Could not load messages");
   for(const m of data.reverse()){ if(chat !== id) return; await show(m); }
+  await paint(data.map(m => m.id));
 }
 
 function view(v, title){
   for(const x of ["home","picker","profile","list","send"]) $(x).hidden = !(x === v || (v === "list" && x === "send"));
   $("back").hidden = v === "home"; $("out").hidden = v !== "home";
-  $("title").textContent = title || "YENA";
+  const t = $("title"); t.textContent = title || "YENA"; t.classList.toggle("chat", v === "list");
 }
 function row(tag, text){ const e = document.createElement(tag); e.className = "row"; e.append(text); return e; }
 
@@ -161,7 +223,8 @@ async function home(){
   $("chats").replaceChildren(...c.data.map(x => {
     const other = cm.data.find(y => y.chat_id === x.id && y.user_id !== me);
     const title = x.name ? "👥 " + x.name : names[other?.user_id] || "Friend";
-    const b = row("button", title); b.onclick = () => open_(x.id, title); return b;
+    const label = x.name || title, b = row("button", ""), t = document.createElement("span"); t.textContent = label;
+    b.append(avatar(label, x.name ? null : avatars[other?.user_id]), t); b.onclick = () => open_(x.id, title); return b;
   }));
   if(me !== owner) return;
   const {data: waiting} = await db.rpc("pending_users");
@@ -178,7 +241,15 @@ async function home(){
   }));
 }
 function open_(id, title){
-  chat = id; seen.clear(); $("list").replaceChildren(); view("list", title); load();
+  chat = id; seen.clear(); $("list").replaceChildren(); view("list", title);
+  const group = title.startsWith("👥 "), name = group ? title.slice(3) : title;
+  const other = Object.keys(names).find(k => k !== me && names[k] === name);
+  const pic = !group && avatars[other], av = document.createElement(pic ? "img" : "span");
+  av.className = "av"; if(pic){ av.src = pic; av.alt = ""; } else av.textContent = name.charAt(0).toUpperCase();
+  const box = document.createElement("div"), sub = document.createElement("small");
+  sub.textContent = group ? "Group chat" : "Private chat"; box.append(name, sub);
+  $("title").replaceChildren(av, box);
+  $("list").classList.toggle("dm", !group); load();
 }
 
 async function loadNames(){
@@ -274,6 +345,7 @@ async function start(user){
       if(chat !== null) show(p.new); else if(!$("home").hidden) home();
     })
     .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"}, p => $("list").querySelector(`[data-id="${p.old.id}"]`)?.remove())
+    .on("postgres_changes",{event:"*",schema:"public",table:"reactions"}, p => { const id = p.new?.message_id ?? p.old?.message_id; if(chat !== null && id) paint([id]); })
     .subscribe(s => { if(s === "SUBSCRIBED" && chat !== null) load(); });
   home();
 }
