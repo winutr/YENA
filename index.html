@@ -93,6 +93,13 @@ form.bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;bac
 #react .emo{display:flex;flex-direction:row;justify-content:space-between;gap:2px;margin-bottom:14px}
 #react .emo button{border:0;background:transparent;font-size:26px;padding:4px}
 #react form>button{width:100%;margin-top:8px;border-radius:30px}
+body{background:linear-gradient(#0b0b0c 0,#0b0b0c 1%,#0b0b0c00 20%) fixed,radial-gradient(65% 36% at 8% 16%,#4a50c873,transparent 70%),radial-gradient(70% 40% at 102% 52%,#1f93ad5c,transparent 70%),radial-gradient(75% 38% at 14% 86%,#8a3fa861,transparent 70%),#050608 fixed}
+header{top:calc(6px + env(safe-area-inset-top));box-shadow:none}
+.m{touch-action:pan-y;transition:transform .15s}
+.q{display:block;font-size:12px;opacity:.7;border-inline-start:3px solid #9db4ff;padding-inline-start:8px;margin-bottom:5px;max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#replybar{position:absolute;z-index:3;left:18px;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:20px;background:#171a26f2;border:1px solid #ffffff2e;font-size:13px}
+#rtext{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#replybar button{padding:4px 12px;border-radius:30px}
 </style>
 </head>
 <body>
@@ -115,6 +122,7 @@ form.bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;bac
   <div id="profile" class="view" hidden></div>
   <div id="list" hidden></div>
   <input id="pic" type="file" accept="image/*" hidden>
+  <div id="replybar" hidden><span id="rtext" dir="auto"></span><button type="button" id="rcancel" aria-label="Cancel reply">✕</button></div>
   <form class="bar" id="send" hidden>
     <label>📷<input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
     <input id="text" placeholder="Message" maxlength="2000" autocomplete="off">
@@ -126,7 +134,9 @@ form.bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;bac
   <div><button value="ok">OK</button><button value="no" id="dno">Cancel</button></div>
 </form></dialog>
 <dialog id="react"><form method="dialog">
-  <div class="emo"><button value="❤️">❤️</button><button value="😂">😂</button><button value="😮">😮</button><button value="😢">😢</button><button value="🔥">🔥</button><button value="👍">👍</button></div>
+  <div class="emo"></div>
+  <button value="custom">Customize emojis</button>
+  <button value="reply">Reply</button>
   <button value="delete" id="rdel">Delete message</button><button value="">Cancel</button>
 </form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -151,10 +161,38 @@ function avatar(name, src){
   if(src){ e.src = src; e.alt = ""; } else e.textContent = (name || "?").charAt(0).toUpperCase();
   return e;
 }
+const DEFAULT_EMOJIS = "😭😋🫶🏻💗👽🤓";
+const split = t => [...new Intl.Segmenter().segment(t)].map(x => x.segment).filter(x => /\p{Extended_Pictographic}/u.test(x)).slice(0, 6);
+function emojis(){ try{ const e = split(localStorage.getItem("emojis") || ""); if(e.length) return e; }catch(err){} return split(DEFAULT_EMOJIS); }
+let replyTo = null;
+const preview = m => (names[m.user_id] || "Friend") + ": " + (m.body || "📷 Photo");
+function setReply(m){ replyTo = m; $("rtext").textContent = "↩ " + preview(m); $("replybar").hidden = false; $("text").focus(); }
+function cancelReply(){ replyTo = null; $("replybar").hidden = true; }
+$("rcancel").onclick = cancelReply;
+function swipe(m, d){
+  let x, y, dx = 0;
+  d.addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; dx = 0; }, {passive:true});
+  d.addEventListener("touchmove", e => {
+    const mx = e.touches[0].clientX - x, my = e.touches[0].clientY - y;
+    dx = Math.abs(mx) > Math.abs(my) * 1.5 ? Math.max(-80, Math.min(80, mx)) : 0;
+    d.style.transform = dx ? `translateX(${dx}px)` : "";
+  }, {passive:true});
+  const end = () => { if(Math.abs(dx) > 55) setReply(m); dx = 0; d.style.transform = ""; };
+  d.addEventListener("touchend", end);
+  d.addEventListener("touchcancel", () => { dx = 0; d.style.transform = ""; });
+}
 function menu(m, d){
+  document.querySelector("#react .emo").replaceChildren(...emojis().map(e => { const b = document.createElement("button"); b.value = b.textContent = e; return b; }));
   const x = $("react"); x.returnValue = ""; $("rdel").hidden = m.user_id !== me; x.showModal();
   x.onclose = async () => {
     const v = x.returnValue; if(!v) return;
+    if(v === "reply") return setReply(m);
+    if(v === "custom"){
+      const text = await ask("Type up to 6 emojis", true, emojis().join(""));
+      if(text === false) return;
+      try{ localStorage.setItem("emojis", split(text).join("")); }catch(err){}
+      return menu(m, d);
+    }
     if(v === "delete"){
       if(!await ask("Delete this message?", true)) return;
       if(m.image_path && (await db.storage.from("photos").remove([m.image_path])).error) return ask("Could not delete the photo");
@@ -191,6 +229,11 @@ async function show(m){
   d.onclick = () => menu(m, d);
   const n = document.createElement("b"); n.textContent = names[m.user_id] || "Friend";
   d.append(n);
+  swipe(m, d);
+  if(m.reply_to){
+    const q = document.createElement("span"); q.className = "q"; q.dir = "auto"; d.append(q);
+    db.from("messages").select("*").eq("id", m.reply_to).maybeSingle().then(({data}) => q.textContent = data ? preview(data) : "Deleted message");
+  }
   if(m.body){ const t = document.createElement("span"); t.dir = "auto"; t.textContent = m.body; d.append(t); }
   $("list").append(d);
   if(m.image_path){
@@ -210,6 +253,7 @@ async function load(){
 }
 
 function view(v, title){
+  cancelReply();
   for(const x of ["home","picker","profile","list","send"]) $(x).hidden = !(x === v || (v === "list" && x === "send"));
   $("back").hidden = v === "home"; $("out").hidden = v !== "home";
   const t = $("title"); t.textContent = title || "YENA"; t.classList.toggle("chat", v === "list");
@@ -369,7 +413,9 @@ $("send").onsubmit = async e => {
   e.preventDefault();
   const body = $("text").value.trim(); if(!body) return;
   $("text").value = ""; $("text").focus();
-  const {data, error} = await db.from("messages").insert({body, chat_id: chat}).select().single();
+  const reply = replyTo;
+  const {data, error} = await db.from("messages").insert({body, chat_id: chat, ...(reply && {reply_to: reply.id})}).select().single();
+  if(!error) cancelReply();
   if(error){ $("text").value = body; ask("Message not sent"); } else show(data);
 };
 
@@ -377,9 +423,9 @@ $("file").onchange = async () => {
   const f = $("file").files[0]; if(!f) return;
   const id = chat, path = id + "/" + me + "/" + crypto.randomUUID();
   let {error} = await db.storage.from("photos").upload(path, f, {contentType:f.type});
-  if(!error) ({error} = await db.from("messages").insert({image_path:path, chat_id: id}));
+  if(!error) ({error} = await db.from("messages").insert({image_path:path, chat_id: id, ...(replyTo && {reply_to: replyTo.id})}));
   if(error) ask("Photo not sent (max 5 MB)");
-  $("file").value = "";
+  cancelReply(); $("file").value = "";
 };
 
 $("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
