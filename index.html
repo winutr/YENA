@@ -100,6 +100,9 @@ header{top:calc(6px + env(safe-area-inset-top));box-shadow:none}
 #replybar{position:absolute;z-index:3;left:18px;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:20px;background:#171a26f2;border:1px solid #ffffff2e;font-size:13px}
 #rtext{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #replybar button{padding:4px 12px;border-radius:30px}
+:root{--top:0px}
+header{top:calc(6px + var(--top))}
+.view,#list{padding-top:calc(96px + var(--top))}
 </style>
 </head>
 <body>
@@ -374,6 +377,7 @@ $("create").onclick = async () => {
   open_(data, group ? "👥 " + group : names[others[0]]);
 };
 
+if(window.Native && window.Native.top) document.documentElement.style.setProperty("--top", window.Native.top() + "px");
 const pushToken = () => window.Native ? window.Native.token() : "";
 function savePush(n){
   const t = pushToken();
