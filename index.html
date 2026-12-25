@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>YENA</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{--bg:#0b0b0c;--card:#17171a;--ink:#d6d4d0;--mine:#2c2c31;--line:#2f2f34;--hi:#eceae6;color-scheme:dark}
+:root{--bg:#000;--card:#0c0c0e;--ink:#d6d4d0;--mine:#2c2c31;--line:#2f2f34;--hi:#eceae6;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:300 16px/1.6 system-ui,sans-serif}
 input,button{font:inherit;border-radius:3px;border:1px solid var(--line);padding:13px 18px;background:var(--card);color:var(--ink)}
@@ -71,33 +71,33 @@ button:focus-visible{outline:none}
 .view .view{animation:none}
 /* ad look */
 body{font-family:Inter,"IBM Plex Sans Arabic",system-ui,sans-serif;background:radial-gradient(65% 36% at 8% 14%,#4a50c8b3,transparent 70%),radial-gradient(70% 40% at 102% 52%,#1f93ad99,transparent 70%),radial-gradient(75% 38% at 14% 86%,#8a3fa899,transparent 70%),#06070b fixed}
-header,form.bar,.row,label.row,input,button,.m,dialog{background:linear-gradient(180deg,#ffffff17,#ffffff08);border:1px solid #ffffff2e;border-top-color:#ffffff59}
-#new,#mine,#back,#out{background:#ffffff12}
-dialog{background:#141722e6}
+header,form.bar,.row,label.row,input,button,.m,dialog{background:linear-gradient(180deg,#ffffff0d,#ffffff04);border:1px solid #ffffff1c;border-top-color:#ffffff36}
+#new,#mine,#back,#out{background:#ffffff0a}
+dialog{background:#090a10f2}
 #create,#login button:not([type]){background:#eef0f4;color:#0b0b0c}
 #title{display:flex;align-items:center;gap:10px;letter-spacing:4px;min-width:0}
 #title.chat{letter-spacing:0;font-size:16px;font-weight:600}
-#title .av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:#5b6fc299;object-fit:cover}
+#title .av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:#46569999;object-fit:cover}
 #title small{display:block;font-size:12px;font-weight:300;opacity:.55;line-height:1.3}
 #list{gap:12px}
 .m{font-size:15px;font-weight:400;padding:10px 17px;border-radius:24px;color:#eef0f6;box-shadow:0 8px 20px #0005}
-.m.me{background:linear-gradient(180deg,#6f8ff05c,#4a63c040);border-color:#9db4ff4d;border-top-color:#c3d1ff80}
+.m.me{background:linear-gradient(180deg,#6f8ff03d,#4a63c029);border-color:#9db4ff4d;border-top-color:#c3d1ff80}
 .dm .m b{display:none}
 .m img{border-radius:16px}
 #text{background:transparent}
 form.bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;background:#f4f4ef;color:#0b0b0c;font-size:22px;font-weight:600;border:0}
 .row{display:flex;align-items:center;gap:12px}
-.av{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#5b6fc299;object-fit:cover;font-weight:600}
+.av{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#46569999;object-fit:cover;font-weight:600}
 .rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.rx:empty{display:none}
 .rx span{font-size:13px;line-height:1.5;padding:1px 8px;border-radius:20px;background:#0007;border:1px solid #ffffff2e}
 #react .emo{display:flex;flex-direction:row;justify-content:space-between;gap:2px;margin-bottom:14px}
 #react .emo button{border:0;background:transparent;font-size:26px;padding:4px}
 #react form>button{width:100%;margin-top:8px;border-radius:30px}
-body{background:linear-gradient(#0b0b0c 0,#0b0b0c 1%,#0b0b0c00 20%) fixed,radial-gradient(65% 36% at 8% 16%,#4a50c873,transparent 70%),radial-gradient(70% 40% at 102% 52%,#1f93ad5c,transparent 70%),radial-gradient(75% 38% at 14% 86%,#8a3fa861,transparent 70%),#050608 fixed}
+body{background:linear-gradient(#000 0,#000 1%,#0000 20%) fixed,radial-gradient(65% 36% at 8% 16%,#4a50c838,transparent 70%),radial-gradient(70% 40% at 102% 52%,#1f93ad2b,transparent 70%),radial-gradient(75% 38% at 14% 86%,#8a3fa82e,transparent 70%),#000 fixed}
 header{top:calc(6px + env(safe-area-inset-top));box-shadow:none}
 .m{touch-action:pan-y;transition:transform .15s}
 .q{display:block;font-size:12px;opacity:.7;border-inline-start:3px solid #9db4ff;padding-inline-start:8px;margin-bottom:5px;max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#replybar{position:absolute;z-index:3;left:18px;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:20px;background:#171a26f2;border:1px solid #ffffff2e;font-size:13px}
+#replybar{position:absolute;z-index:3;left:18px;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:20px;background:#0a0c12f2;border:1px solid #ffffff2e;font-size:13px}
 #rtext{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #replybar button{padding:4px 12px;border-radius:30px}
 :root{--top:0px}
