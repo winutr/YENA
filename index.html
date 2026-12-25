@@ -374,6 +374,12 @@ $("create").onclick = async () => {
   open_(data, group ? "👥 " + group : names[others[0]]);
 };
 
+const pushToken = () => window.Native ? window.Native.token() : "";
+function savePush(n){
+  const t = pushToken();
+  if(t) db.rpc("save_token", {t}).then(() => {});
+  else if(window.Native && n < 10) setTimeout(() => savePush(n + 1), 2000);
+}
 async function start(user){
   me = user.id;
   const data = await loadNames();
@@ -383,6 +389,7 @@ async function start(user){
     return;
   }
   $("login").hidden = true; $("app").hidden = false;
+  savePush(0);
   channel = db.channel("chat")
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"}, async p => {
       if(!names[p.new.user_id]) await loadNames();
@@ -428,7 +435,7 @@ $("file").onchange = async () => {
   cancelReply(); $("file").value = "";
 };
 
-$("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
+$("out").onclick = async () => { const t = pushToken(); if(t) await db.from("push_tokens").delete().eq("token", t); await db.auth.signOut(); location.reload(); };
 db.auth.getSession().then(({data}) => data.session && start(data.session.user));
 </script>
 </body>
